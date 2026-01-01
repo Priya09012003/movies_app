@@ -2,12 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../models/movie.dart';
 import '../services/movie_service.dart';
-import '../screens/seat_selection_screen.dart';
+import '../constants/colors.dart';
+import '../routes/app_routes.dart';
 
-/// Screen that displays detailed information about a movie
-/// Shows poster, title, description, rating, duration, and genres
-class MovieDetailScreen extends StatelessWidget {
-  // The movie to display details for
+class MovieDetailScreen extends StatefulWidget {
   final Movie movie;
 
   const MovieDetailScreen({
@@ -16,182 +14,193 @@ class MovieDetailScreen extends StatelessWidget {
   });
 
   @override
+  State<MovieDetailScreen> createState() => _MovieDetailScreenState();
+}
+
+class _MovieDetailScreenState extends State<MovieDetailScreen> {
+  bool _isDescriptionExpanded = false;
+  static const int _maxDescriptionLength = 150;
+
+  @override
   Widget build(BuildContext context) {
+    final isLongDescription = widget.movie.description.length > _maxDescriptionLength;
+
     return Scaffold(
+      backgroundColor: AppColors.background,
+      body: CustomScrollView(
+        slivers: [
       // App bar with back button
-      appBar: AppBar(
-        title: const Text('Movie Details'),
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
-      ),
-      body: SingleChildScrollView(
-        // Allow scrolling for long content
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+          SliverAppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+              onPressed: () => Navigator.pop(context),
+            ),
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            expandedHeight: 400,
+            pinned: false,
+            flexibleSpace: FlexibleSpaceBar(
+              background: Hero(
+                tag: 'movie_${widget.movie.id}',
+                child: Stack(
+                  fit: StackFit.expand,
           children: [
-            // Movie poster image
-            LayoutBuilder(
-              builder: (context, constraints) {
-                // Make poster height responsive
-                double posterHeight = constraints.maxWidth > 600 ? 500 : 400;
-                return Hero(
-                  // Hero animation for smooth transition from list
-                  tag: 'movie_${movie.id}',
-                  child: Container(
-                    height: posterHeight,
-                    width: double.infinity,
-                    child: CachedNetworkImage(
-                      imageUrl: MovieService.getImageUrl(movie.posterPath),
+                    CachedNetworkImage(
+                      imageUrl: MovieService.getImageUrl(widget.movie.posterPath),
+                      fit: BoxFit.cover,
                       placeholder: (context, url) => Container(
-                        color: Colors.grey[300],
+                        color: AppColors.seatBooked,
                         child: const Center(
-                          child: CircularProgressIndicator(),
+                          child: CircularProgressIndicator(
+                            color: AppColors.textPrimary,
+                          ),
                         ),
                       ),
                       errorWidget: (context, url, error) => Container(
-                        color: Colors.grey[300],
+                        color: AppColors.seatBooked,
                         child: const Icon(
                           Icons.error,
-                          color: Colors.red,
+                          color: AppColors.textPrimary,
                           size: 50,
                         ),
                       ),
-                      fit: BoxFit.cover,
                     ),
+                    Positioned(
+                      bottom: 20,
+                      right: 20,
+                      child: GestureDetector(
+                        onTap: () {
+                          showDialog(
+                            context: context,
+                            builder: (context) => AlertDialog(
+                              backgroundColor: AppColors.surface,
+                              title: const Text(
+                                'Trailer',
+                                style: TextStyle(color: AppColors.textPrimary),
+                              ),
+                              content: const Text(
+                                'Trailer would play here',
+                                style: TextStyle(color: AppColors.textSecondary),
+                              ),
+                              actions: [
+                                TextButton(
+                                  onPressed: () => Navigator.pop(context),
+                                  child: const Text('Close'),
+                                ),
+                              ],
                   ),
                 );
               },
-            ),
-            // Movie information section
-            Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: MediaQuery.of(context).size.width > 600 ? 32.0 : 16.0,
-                vertical: 16.0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.accent,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.play_arrow,
+                                color: AppColors.accentDark,
+                                size: 20,
+                              ),
+                              SizedBox(width: 6),
+                              Text(
+                                'Watch Trailer',
+                                style: TextStyle(
+                                  color: AppColors.accentDark,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Movie title
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      if (widget.movie.genres.isNotEmpty)
+                        _buildTag(widget.movie.genres.first),
+                      _buildTag('${widget.movie.duration}m'),
+                      _buildTag('★ ${widget.movie.rating.toStringAsFixed(1)}/10'),
+                    ],
+                  ),
+                  const SizedBox(height: 20),
                   Text(
-                    movie.title,
+                    widget.movie.title,
                     style: const TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // Rating, duration, and release date row
-                  Row(
-                    children: [
-                      // Rating with star
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.star,
-                            color: Colors.amber,
-                            size: 24,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            movie.rating.toStringAsFixed(1),
-                            style: const TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(width: 24),
-                      // Duration with clock icon
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.access_time,
-                            color: Colors.grey,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${movie.duration} min',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              color: Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(width: 24),
-                      // Release date with calendar icon
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.calendar_today,
-                            color: Colors.grey,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            movie.releaseDate,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              color: Colors.grey,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  // Genres section
-                  Wrap(
-                    spacing: 8,
-                    children: movie.genres.map((genre) {
-                      return Chip(
-                        label: Text(genre),
-                        backgroundColor: Colors.deepPurple[100],
-                        labelStyle: const TextStyle(
-                          color: Colors.deepPurple,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      );
-                    }).toList(),
-                  ),
+                  _buildDescription(isLongDescription),
                   const SizedBox(height: 24),
-                  // Description/Overview section
                   const Text(
-                    'Description',
+                    'Cast',
                     style: TextStyle(
-                      fontSize: 20,
+                      fontSize: 18,
                       fontWeight: FontWeight.bold,
+                      color: AppColors.textPrimary,
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    movie.description,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      height: 1.5,
-                      color: Colors.grey,
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    height: 80,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: 3,
+                      itemBuilder: (context, index) {
+                        return Container(
+                          width: 60,
+                          height: 60,
+                          margin: const EdgeInsets.only(right: 12),
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.seatBooked,
+                          ),
+                          child: const Icon(
+                            Icons.person,
+                            color: AppColors.textTertiary,
+                            size: 30,
+                          ),
+                        );
+                      },
                     ),
                   ),
                   const SizedBox(height: 32),
-                  // Book Now button
                   SizedBox(
                     width: double.infinity,
                     height: 50,
                     child: ElevatedButton(
                       onPressed: () {
-                        // Navigate to seat selection screen
-                        Navigator.push(
+                        Navigator.pushNamed(
                           context,
-                          MaterialPageRoute(
-                            builder: (context) => const SeatSelectionScreen(),
-                          ),
+                          AppRoutes.seatSelection,
                         );
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.deepPurple,
-                        foregroundColor: Colors.white,
+                        backgroundColor: AppColors.accent,
+                        foregroundColor: AppColors.accentDark,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
@@ -207,12 +216,77 @@ class MovieDetailScreen extends StatelessWidget {
                   ),
                 ],
               ),
+              ),
             ),
           ],
+      ),
+    );
+  }
+
+  Widget _buildTag(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: AppColors.whiteWithOpacity(0.1),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(
+          color: AppColors.borderMedium,
+          width: 1,
+        ),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: AppColors.textPrimary,
+          fontSize: 12,
+          fontWeight: FontWeight.w500,
         ),
       ),
     );
   }
+
+  Widget _buildDescription(bool isLongDescription) {
+    if (!isLongDescription) {
+      return Text(
+        widget.movie.description,
+        style: const TextStyle(
+          fontSize: 15,
+          height: 1.6,
+          color: AppColors.textSecondary,
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _isDescriptionExpanded
+              ? widget.movie.description
+              : '${widget.movie.description.substring(0, _maxDescriptionLength)}...',
+          style: const TextStyle(
+            fontSize: 15,
+            height: 1.6,
+            color: AppColors.textSecondary,
+          ),
+        ),
+        const SizedBox(height: 4),
+        GestureDetector(
+          onTap: () {
+            setState(() {
+              _isDescriptionExpanded = !_isDescriptionExpanded;
+            });
+          },
+          child: Text(
+            _isDescriptionExpanded ? 'Read Less' : 'Read More',
+            style: const TextStyle(
+              color: AppColors.textPrimary,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
-
-

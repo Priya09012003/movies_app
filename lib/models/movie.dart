@@ -39,20 +39,51 @@ class Movie {
   
   /// Create a Movie object from JSON data
   /// This is useful when fetching data from an API
+  /// Supports both TMDB and OMDb API formats
   factory Movie.fromJson(Map<String, dynamic> json) {
+    // Parse runtime (handles both "136 min" format and numeric)
+    int parseDuration(dynamic runtime) {
+      if (runtime == null) return 120;
+      if (runtime is int) return runtime;
+      if (runtime is String) {
+        final match = RegExp(r'(\d+)').firstMatch(runtime);
+        return match != null ? int.parse(match.group(1)!) : 120;
+      }
+      return 120;
+    }
+    
+    // Parse rating (handles both "7.6/10" format and numeric)
+    double parseRating(dynamic rating) {
+      if (rating == null) return 0.0;
+      if (rating is num) return rating.toDouble();
+      if (rating is String) {
+        final match = RegExp(r'([\d.]+)').firstMatch(rating);
+        return match != null ? double.parse(match.group(1)!) : 0.0;
+      }
+      return 0.0;
+    }
+    
+    // Parse genres (handles both list and comma-separated string)
+    List<String> parseGenres(dynamic genres) {
+      if (genres == null) return [];
+      if (genres is List) {
+        return genres.map((g) => g is Map ? (g['name'] ?? g.toString()) : g.toString()).toList().cast<String>();
+      }
+      if (genres is String) {
+        return genres.split(',').map((g) => g.trim()).toList();
+      }
+      return [];
+    }
+    
     return Movie(
       id: json['id'] ?? 0,
-      title: json['title'] ?? '',
-      description: json['description'] ?? json['overview'] ?? '',
-      posterPath: json['posterPath'] ?? json['poster_path'] ?? '',
-      rating: (json['rating'] ?? json['vote_average'] ?? 0.0).toDouble(),
-      duration: json['duration'] ?? json['runtime'] ?? 120,
-      genres: json['genres'] is List
-          ? List<String>.from(json['genres'])
-          : (json['genre_ids'] != null
-              ? List<String>.from(json['genre_ids'])
-              : []),
-      releaseDate: json['releaseDate'] ?? json['release_date'] ?? '',
+      title: json['title'] ?? json['Title'] ?? '',
+      description: json['description'] ?? json['overview'] ?? json['Plot'] ?? '',
+      posterPath: json['posterPath'] ?? json['poster_path'] ?? json['Poster'] ?? '',
+      rating: parseRating(json['rating'] ?? json['vote_average'] ?? json['imdbRating']),
+      duration: parseDuration(json['duration'] ?? json['runtime'] ?? json['Runtime']),
+      genres: parseGenres(json['genres'] ?? json['Genre']),
+      releaseDate: json['releaseDate'] ?? json['release_date'] ?? json['Released'] ?? '',
     );
   }
   

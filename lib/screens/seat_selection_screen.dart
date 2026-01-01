@@ -3,10 +3,12 @@ import 'package:provider/provider.dart';
 import '../providers/booking_provider.dart';
 import '../services/seat_service.dart';
 import '../models/seat.dart';
-import '../screens/checkout_screen.dart';
+import '../constants/colors.dart';
+import '../routes/app_routes.dart';
+import '../widgets/custom_dropdown.dart';
+import '../widgets/custom_button.dart';
+import '../widgets/error_message.dart';
 
-/// Screen that displays the theater seat layout
-/// Users can select/deselect seats by tapping on them
 class SeatSelectionScreen extends StatefulWidget {
   const SeatSelectionScreen({super.key});
 
@@ -15,154 +17,191 @@ class SeatSelectionScreen extends StatefulWidget {
 }
 
 class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
-  // Service to generate seat grid
   final SeatService _seatService = SeatService();
-  
-  // Whether the seat grid has been initialized
   bool _isInitialized = false;
+  
+  String _selectedDate = '12 Jun';
+  int _selectedSeatCount = 2;
+  String? _selectedTimeSlot;
+  
+  final List<String> _availableDates = ['12 Jun', '13 Jun', '14 Jun', '15 Jun'];
+  final List<int> _availableSeatCounts = [1, 2, 3, 4, 5, 6];
+  final List<String> _timeSlots = ['1:00 PM', '3:00 PM', '7:30 PM', '9:00 PM'];
 
   @override
   void initState() {
     super.initState();
-    // Initialize seat grid when screen loads
-    _initializeSeats();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initializeSeats();
+    });
   }
 
-  /// Initialize the seat grid
   void _initializeSeats() {
     final bookingProvider =
         Provider.of<BookingProvider>(context, listen: false);
-    
-    // Generate a new seat grid
     List<List<Seat>> seatGrid = _seatService.generateSeatGrid();
-    
-    // Set the seat grid in the provider
     bookingProvider.setSeatGrid(seatGrid);
-    
     setState(() {
       _isInitialized = true;
     });
   }
 
-  /// Get the color for a seat based on its state
   Color _getSeatColor(Seat seat) {
     if (seat.isBooked) {
-      // Already booked seats are red
-      return Colors.red[400]!;
+      return AppColors.seatBooked;
     } else if (seat.isSelected) {
-      // Selected seats are green
-      return Colors.green[400]!;
+      return AppColors.seatSelected;
     } else {
-      // Available seats are grey
-      return Colors.grey[300]!;
+      return AppColors.seatAvailable;
     }
   }
 
-  /// Get the icon for a seat based on its state
   IconData? _getSeatIcon(Seat seat) {
     if (seat.isBooked) {
-      // Show X icon for booked seats
       return Icons.close;
     } else if (seat.isSelected) {
-      // Show check icon for selected seats
       return Icons.check;
     }
-    // No icon for available seats
+    return null;
+  }
+
+  String? _getBookNowErrorMessage(List<Seat> selectedSeats) {
+    if (selectedSeats.isEmpty) {
+      return 'Please select at least one seat';
+    }
+    if (_selectedTimeSlot == null) {
+      return 'Please select a time slot to continue';
+    }
     return null;
   }
 
   @override
   Widget build(BuildContext context) {
+    final selectedMovie = Provider.of<BookingProvider>(context, listen: false).selectedMovie;
+
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Select Seats'),
-        backgroundColor: Colors.deepPurple,
-        foregroundColor: Colors.white,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        leading: IconButton(
+          icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          selectedMovie?.title ?? 'Select Seats',
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 18,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
       ),
       body: _isInitialized
           ? Consumer<BookingProvider>(
-              // Rebuild when booking provider state changes
               builder: (context, bookingProvider, child) {
-                List<List<Seat>> seatGrid = bookingProvider.seatGrid;
-                List<Seat> selectedSeats = bookingProvider.getSelectedSeats();
-                double totalPrice = bookingProvider.getTotalPrice();
+                final seatGrid = bookingProvider.seatGrid;
+                final selectedSeats = bookingProvider.getSelectedSeats();
+                final errorMessage = _getBookNowErrorMessage(selectedSeats);
+                final canBook = errorMessage == null;
 
                 return Column(
                   children: [
-                    // Screen indicator at the top
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          CustomDropdown<String>(
+                            value: _selectedDate,
+                            displayText: _selectedDate,
+                            items: _availableDates,
+                            getLabel: (date) => date,
+                            onChanged: (date) {
+                              setState(() {
+                                _selectedDate = date;
+                              });
+                            },
+                          ),
+                          const SizedBox(width: 12),
+                          CustomDropdown<int>(
+                            value: _selectedSeatCount,
+                            displayText: '+ $_selectedSeatCount Seats',
+                            items: _availableSeatCounts,
+                            getLabel: (count) => '$count Seats',
+                            onChanged: (count) {
+                              setState(() {
+                                _selectedSeatCount = count;
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Text(
+                        'AMC Mercado 20, Santa Clara, California',
+                        style: TextStyle(
+                          color: AppColors.whiteWithOpacity(0.7),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.all(16),
-                      color: Colors.black87,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      child: CustomPaint(
+                        painter: _ScreenPainter(),
                       child: const Center(
+                          child: Padding(
+                            padding: EdgeInsets.only(top: 20),
                         child: Text(
                           'SCREEN',
                           style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 4,
+                                color: AppColors.textSecondary,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                                letterSpacing: 2,
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ),
                     const SizedBox(height: 16),
-                    // Seat legend
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _buildLegendItem(
-                            Colors.grey[300]!,
-                            'Available',
-                          ),
-                          _buildLegendItem(
-                            Colors.green[400]!,
-                            'Selected',
-                          ),
-                          _buildLegendItem(
-                            Colors.red[400]!,
-                            'Booked',
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    // Seat grid
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, constraints) {
-                          // Make seat size responsive
-                          double seatSize = constraints.maxWidth > 600 ? 35.0 : 30.0;
-                          double fontSize = constraints.maxWidth > 600 ? 12.0 : 10.0;
+                          const double seatSize = 28.0;
+                          const double fontSize = 10.0;
                           
                           return Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: constraints.maxWidth > 600 ? 32.0 : 16.0,
-                            ),
+                            padding: const EdgeInsets.symmetric(horizontal: 16.0),
                             child: ListView.builder(
                               itemCount: seatGrid.length,
                               itemBuilder: (context, rowIndex) {
                                 return Padding(
-                                  padding: const EdgeInsets.only(bottom: 8.0),
+                                  padding: const EdgeInsets.only(bottom: 6.0),
                                   child: Row(
                                     children: [
-                                      // Row label
                                       SizedBox(
-                                        width: 30,
+                                        width: 24,
                                         child: Center(
                                           child: Text(
                                             seatGrid[rowIndex][0].row,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: constraints.maxWidth > 600 ? 18 : 16,
+                                            style: const TextStyle(
+                                              color: AppColors.textSecondary,
+                                              fontWeight: FontWeight.w500,
+                                              fontSize: 12,
                                             ),
                                           ),
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      // Seats in the row
                                       Expanded(
                                         child: Row(
                                           mainAxisAlignment:
@@ -170,56 +209,41 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
                                           children: List.generate(
                                             seatGrid[rowIndex].length,
                                             (colIndex) {
-                                              Seat seat =
-                                                  seatGrid[rowIndex][colIndex];
+                                              final seat = seatGrid[rowIndex][colIndex];
                                               return GestureDetector(
                                                 onTap: () {
-                                                  // Toggle seat selection
-                                                  bookingProvider
-                                                      .toggleSeatSelection(
+                                                  bookingProvider.toggleSeatSelection(
                                                     rowIndex,
                                                     colIndex,
                                                   );
                                                 },
                                                 child: AnimatedContainer(
-                                                  duration: const Duration(milliseconds: 200),
-                                                  curve: Curves.easeInOut,
+                                                  duration: const Duration(
+                                                      milliseconds: 200),
                                                   width: seatSize,
                                                   height: seatSize,
                                                   decoration: BoxDecoration(
                                                     color: _getSeatColor(seat),
                                                     borderRadius:
-                                                        BorderRadius.circular(6),
-                                                    border: Border.all(
-                                                      color: seat.isSelected
-                                                          ? Colors.deepPurple
-                                                          : Colors.black26,
-                                                      width: seat.isSelected ? 2 : 1,
-                                                    ),
-                                                    boxShadow: seat.isSelected
-                                                        ? [
-                                                            BoxShadow(
-                                                              color: Colors.deepPurple.withValues(alpha: 0.3),
-                                                              blurRadius: 8,
-                                                              spreadRadius: 1,
-                                                            ),
-                                                          ]
-                                                        : null,
+                                                        BorderRadius.circular(4),
                                                   ),
                                                   child: _getSeatIcon(seat) != null
                                                       ? Icon(
                                                           _getSeatIcon(seat),
-                                                          color: Colors.white,
-                                                          size: seatSize * 0.6,
+                                                          color: seat.isSelected
+                                                              ? AppColors.accentDark
+                                                              : AppColors.textPrimary,
+                                                          size: seatSize * 0.5,
                                                         )
                                                       : Center(
                                                           child: Text(
                                                             seat.column.toString(),
                                                             style: TextStyle(
                                                               color: seat.isBooked
-                                                                  ? Colors.white
-                                                                  : Colors
-                                                                      .black54,
+                                                                  ? AppColors.textPrimary
+                                                                  : seat.isSelected
+                                                                      ? AppColors.accentDark
+                                                                      : AppColors.textTertiary,
                                                               fontSize: fontSize,
                                                             ),
                                                           ),
@@ -239,78 +263,97 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
                         },
                       ),
                     ),
-                    // Summary and continue button
                     Container(
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surface,
                         boxShadow: [
                           BoxShadow(
-                            color: Colors.grey.withValues(alpha: 0.3),
-                            spreadRadius: 2,
-                            blurRadius: 5,
-                            offset: const Offset(0, -3),
+                            color: AppColors.blackWithOpacity(0.3),
+                            blurRadius: 10,
+                            offset: const Offset(0, -2),
                           ),
                         ],
                       ),
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Selected seats summary
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Selected Seats: ${selectedSeats.length}',
-                                style: const TextStyle(
+                          const Text(
+                            'Select Slot',
+                            style: TextStyle(
+                              color: AppColors.textPrimary,
                                   fontSize: 16,
                                   fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                'Total: \$${totalPrice.toStringAsFixed(2)}',
-                                style: const TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.deepPurple,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          // Continue button
-                          SizedBox(
-                            width: double.infinity,
-                            height: 50,
-                            child: ElevatedButton(
-                              onPressed: selectedSeats.isEmpty
-                                  ? null
-                                  : () {
-                                      // Navigate to checkout screen
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) =>
-                                              const CheckoutScreen(),
-                                        ),
-                                      );
-                                    },
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.deepPurple,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                disabledBackgroundColor: Colors.grey[300],
-                              ),
-                              child: const Text(
-                                'Continue',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
                               ),
                             ),
+                          const SizedBox(height: 12),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: _timeSlots.map((time) {
+                                final isSelected = _selectedTimeSlot == time;
+                                return Padding(
+                                  padding: const EdgeInsets.only(right: 12),
+                                  child: GestureDetector(
+                                    onTap: () {
+                                      setState(() {
+                                        _selectedTimeSlot = time;
+                                      });
+                                    },
+                                    child: AnimatedContainer(
+                                      duration: const Duration(milliseconds: 200),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isSelected
+                                            ? AppColors.accent
+                                            : Colors.transparent,
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: isSelected
+                                              ? AppColors.accent
+                                              : AppColors.borderMedium,
+                                          width: 1,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        time,
+                                        style: TextStyle(
+                                          color: isSelected
+                                              ? AppColors.accentDark
+                                              : AppColors.textPrimary,
+                                          fontSize: 14,
+                                          fontWeight: isSelected
+                                              ? FontWeight.w600
+                                              : FontWeight.normal,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                            ),
                           ),
+                          if (selectedSeats.isNotEmpty) ...[
+                            const SizedBox(height: 20),
+                            if (errorMessage != null)
+                              ErrorMessage(message: errorMessage!),
+                            if (errorMessage != null) const SizedBox(height: 12),
+                            CustomButton(
+                              text: 'Book Now',
+                              onPressed: canBook
+                                  ? () {
+                                      bookingProvider.completeBooking(_selectedTimeSlot!);
+                                      Navigator.pushNamed(
+                                        context,
+                                        AppRoutes.confirmation,
+                                      );
+                                    }
+                                  : null,
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -319,31 +362,35 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
               },
             )
           : const Center(
-              child: CircularProgressIndicator(),
+              child: CircularProgressIndicator(color: AppColors.textPrimary),
             ),
-    );
-  }
-
-  /// Build a legend item showing seat status
-  Widget _buildLegendItem(Color color, String label) {
-    return Row(
-      children: [
-        Container(
-          width: 24,
-          height: 24,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(4),
-            border: Border.all(color: Colors.black26),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 12),
-        ),
-      ],
     );
   }
 }
 
+// Custom painter for curved screen
+class _ScreenPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = AppColors.seatBooked
+      ..style = PaintingStyle.fill;
+
+    final path = Path();
+    path.moveTo(0, size.height * 0.3);
+    path.quadraticBezierTo(
+      size.width / 2,
+      size.height * 0.1,
+      size.width,
+      size.height * 0.3,
+    );
+    path.lineTo(size.width, size.height);
+    path.lineTo(0, size.height);
+    path.close();
+
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}

@@ -1,48 +1,50 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'providers/booking_provider.dart';
-import 'screens/movie_list_screen.dart';
+import 'constants/colors.dart';
+import 'routes/app_routes.dart';
 
-/// Main entry point of the application
 void main() {
   runApp(const MyApp());
 }
 
-/// Root widget of the application
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
-      // Provide the BookingProvider to all child widgets
       create: (_) => BookingProvider(),
       child: MaterialApp(
         title: 'Movie Booking App',
         debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-          // Primary color scheme
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: Colors.deepPurple,
-            brightness: Brightness.light,
+        theme: ThemeData(
+          colorScheme: ColorScheme.dark(
+            primary: AppColors.textPrimary,
+            secondary: AppColors.textSecondary,
+            surface: AppColors.surface,
+            background: AppColors.background,
+            error: AppColors.error,
           ),
-          // Use Material 3 design
           useMaterial3: true,
-          // App bar theme
+          scaffoldBackgroundColor: AppColors.background,
           appBarTheme: const AppBarTheme(
             centerTitle: false,
             elevation: 0,
+            backgroundColor: AppColors.background,
+            foregroundColor: AppColors.textPrimary,
           ),
-          // Card theme
           cardTheme: CardThemeData(
-            elevation: 4,
+            elevation: 0,
+            color: AppColors.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
           ),
-          // Button theme
           elevatedButtonTheme: ElevatedButtonThemeData(
             style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.accent,
+              foregroundColor: AppColors.accentDark,
               padding: const EdgeInsets.symmetric(
                 horizontal: 24,
                 vertical: 12,
@@ -53,8 +55,8 @@ class MyApp extends StatelessWidget {
             ),
           ),
         ),
-        // Home screen is the movie list
-        home: const MovieListScreen(),
+        initialRoute: AppRoutes.movieList,
+        onGenerateRoute: AppRouter.generateRoute,
       ),
     );
   }
